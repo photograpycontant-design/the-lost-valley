@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The Lost Valley — Web Game</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:system-ui,Arial}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;gap:8px}
+.panel{background:#07111bcc;border:1px solid #ffffff30;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px);font-size:12px}
+#title{font-weight:800;letter-spacing:2px;color:#b9e8d1}#hint{color:#d6e3e0;margin-top:3px}
+#controls{position:fixed;bottom:18px;left:15px;right:15px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}
+#joy{width:132px;height:132px;border:1px solid #ffffff66;background:#07111b66;border-radius:50%;position:relative;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:52px;height:52px;left:39px;top:39px;border-radius:50%;background:#d5f5e2aa;border:1px solid white}
+.actions{display:flex;flex-direction:column;gap:9px;align-items:end;pointer-events:auto}
+button{border:1px solid #ffffff55;border-radius:14px;padding:12px 16px;color:white;background:#0d3029cc;font-weight:750;font-size:13px;touch-action:manipulation}
+#toast{position:fixed;left:50%;bottom:165px;transform:translateX(-50%);background:#07111bd9;padding:9px 14px;border-radius:10px;font-size:12px;white-space:nowrap;pointer-events:none}
+#start{position:fixed;inset:0;background:linear-gradient(#102b36dd,#101820ee);display:grid;place-items:center;text-align:center;padding:24px;z-index:5}
+#start .card{max-width:360px;background:#0b1722dd;border:1px solid #ffffff30;border-radius:20px;padding:24px}
+#start h1{letter-spacing:2px;margin:8px 0;color:#c9f3dc}#start p{color:#c5d1d3;font-size:14px;line-height:1.5}
+#start button{background:#24775d;padding:13px 24px;font-size:15px}
+@media(min-width:800px){#joy{width:150px;height:150px}#knob{left:48px;top:48px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud"><div class="panel"><div id="title">THE LOST VALLEY</div><div id="hint">Cari cahaya hijau di lembah</div></div><div class="panel" id="distance">VIEWPOINT: -- m</div></div>
+<div id="controls"><div id="joy"><div id="knob"></div></div><div class="actions"><button id="run">🏃 LARI: OFF</button><button id="observe">🔭 AMATI</button></div></div>
+<div id="toast">Gunakan joystick untuk berjalan · geser layar untuk melihat</div>
+<div id="start"><div class="card"><div style="font-size:42px">🏔️</div><h1>THE LOST VALLEY</h1><p>Mini game eksplorasi 3D sudut pandang orang pertama. Jelajahi lembah berkabut dan temukan titik observasi bercahaya.</p><p><b>Kontrol:</b> joystick kiri untuk bergerak, geser area dunia untuk melihat.</p><button id="play">MULAI EKSPLORASI</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cb8c0);scene.fog=new THREE.FogExp2(0xa9bfbd,.012);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,400);camera.position.set(0,1.7,12);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd7edff,0x344536,2));
+const sun=new THREE.DirectionalLight(0xffd7a2,3);sun.position.set(-35,55,-30);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;scene.add(sun);
+const material=(c,r=.95)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(500,500),material(0x52644d));floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+// Layered distant mountain silhouettes
+for(let i=0;i<95;i++){const h=8+Math.random()*22,w=9+Math.random()*20;const m=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),material(i%3?0x536b6b:0x718383));m.position.set((Math.random()-.5)*230,h/2-1,-35-Math.random()*170);m.scale.z=.72;m.rotation.y=Math.random()*2;m.castShadow=true;scene.add(m)}
+// Trees
+const trunk=material(0x49382c),foliage=[material(0x294638),material(0x385641),material(0x526a48)];
+for(let i=0;i<210;i++){const x=(Math.random()-.5)*150,z=-Math.random()*165-5;if(Math.abs(x)<8&&z>-80)continue;const h=3.5+Math.random()*5.5;const g=new THREE.Group();g.position.set(x,0,z);const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.23,h*.4,6),trunk);t.position.y=h*.2;t.castShadow=true;g.add(t);for(let j=0;j<2;j++){const c=new THREE.Mesh(new THREE.ConeGeometry(h*(.29-j*.05),h*.55,7),foliage[Math.floor(Math.random()*3)]);c.position.y=h*(.47+j*.2);c.castShadow=true;g.add(c)}scene.add(g)}
+// Stones along trail
+for(let i=0;i<85;i++){const z=7-i*2.15,x=Math.sin(i*.23)*2.3;const s=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.5),material(0x777b70));s.position.set(x,-.03,z);s.scale.y=.35;s.rotation.set(Math.random(),Math.random(),Math.random());scene.add(s)}
+// Viewpoint beacon
+const beaconGroup=new THREE.Group();beaconGroup.position.set(0,0,-105);scene.add(beaconGroup);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2,.11,8,40),new THREE.MeshBasicMaterial({color:0x9affd1}));ring.position.y=1.5;beaconGroup.add(ring);
+const light=new THREE.PointLight(0x72ffc0,18,28);light.position.y=3;beaconGroup.add(light);
+const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.18,.3,3,8),material(0x8a9d91));pillar.position.y=1.5;beaconGroup.add(pillar);
+let yaw=0,pitch=0,run=false,moveX=0,moveY=0,lookPointer=null,lastX=0,lastY=0,found=false;
+const joy=document.querySelector('#joy'),knob=document.querySelector('#knob');let joyPointer=null;
+joy.addEventListener('pointerdown',e=>{joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);updateJoy(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)updateJoy(e)});
+function updateJoy(e){const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(43,len),a=Math.atan2(dy,dx);moveX=Math.cos(a)*k/43;moveY=Math.sin(a)*k/43;knob.style.left=(r.width/2-26+moveX*38)+'px';knob.style.top=(r.height/2-26+moveY*38)+'px'}
+function resetJoy(){joyPointer=null;moveX=moveY=0;knob.style.left=(joy.clientWidth/2-26)+'px';knob.style.top=(joy.clientHeight/2-26)+'px'}
+joy.addEventListener('pointerup',resetJoy);joy.addEventListener('pointercancel',resetJoy);
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.38&&e.clientY>innerHeight*.55)return;lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-.65,Math.min(.65,pitch-(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY});
+renderer.domElement.addEventListener('pointerup',()=>lookPointer=null);renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
+document.querySelector('#run').onclick=()=>{run=!run;document.querySelector('#run').textContent=run?'🏃 LARI: ON':'🏃 LARI: OFF'};
+document.querySelector('#observe').onclick=()=>{const d=camera.position.distanceTo(beaconGroup.position);if(d<14){found=true;document.querySelector('#hint').textContent='✓ Viewpoint ditemukan!';document.querySelector('#toast').textContent='✨ Kamu menemukan titik observasi!';}else document.querySelector('#toast').textContent='Belum dekat. Ikuti jalur batu menuju cahaya hijau.'};
+document.querySelector('#play').onclick=()=>document.querySelector('#start').remove();
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.04);prev=now;
+let f=Math.max(0,-moveY),b=Math.max(0,moveY),s=moveX;if(keys.w||keys.arrowup)f=1;if(keys.s||keys.arrowdown)b=1;if(keys.a||keys.arrowleft)s=-1;if(keys.d||keys.arrowright)s=1;
+const speed=run?12:5.5;camera.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*b+Math.cos(yaw)*s)*speed*dt;camera.position.z+=(-Math.cos(yaw)*f+Math.sin(yaw)*b-Math.sin(yaw)*s)*speed*dt;camera.position.x=THREE.MathUtils.clamp(camera.position.x,-65,65);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-145,18);camera.position.y=1.7+Math.sin(now*.007)*.018*(f+b+Math.abs(s));camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+const d=camera.position.distanceTo(beaconGroup.position);document.querySelector('#distance').textContent=found?'VIEWPOINT: DISCOVERED':'VIEWPOINT: '+Math.round(d)+' m';ring.rotation.z+=dt*.7;ring.scale.setScalar(1+Math.sin(now*.0025)*.08);renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
